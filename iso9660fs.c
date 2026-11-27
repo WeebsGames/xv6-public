@@ -66,6 +66,9 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
       return 0;
     }
   }
+  else if (){
+    
+  }
   return -1; // return -1 on error
 }
 
