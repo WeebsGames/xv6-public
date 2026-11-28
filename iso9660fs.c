@@ -45,15 +45,41 @@ iso9660fs_writei(struct inode* ip, char* buf, uint offset, uint count)
   int
 iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
 {
+
+  static char dirbuff[4096];
+
+  uint addr = ip->addrs[0];
+  uint blocks = (ip->size + BSIZE - 1) / BSIZE;
+  uint reqIndex = offset / sizeof(struct dirent);
+  uint pos = 0;
+  uint index = 0;
+
+  if (blocks > sizeof(dirbuff)/BSIZE) {
+    cprintf("Directory too large to fit in buffer\n");
+    return -1;
+  }
+  
+  read_block_range(dirbuff, addr/BSIZE, blocks);
+  struct iso9660_dir_s *entry = (struct iso9660_dir_s*)dirbuff;
+
+  if (ip->mounted_dev != 0) {
+
+  }
+  struct dirent *de = (struct dirent*)dst;
   if ( ip->type == T_DIR ) {
     if(offset==0) {
-      struct dirent *de = (struct dirent*)dst;
-      memmove(de->name,"FAKE.txt",9);
+      
+      memmove(de->name,entry->filename.str+1,entry->filename.len-2);
       de->inum = 1;
       return sizeof(struct dirent);
     }
     else {
-      return 0;
+      while (pos < ip->size){
+        if(dirbuff[pos] == 0){
+          pos = ((pos / ISO_BLOCKSIZE) + 1) * ISO_BLOCKSIZE;
+          continue;
+        }
+      }
     }
   }
   else if ( ip->type == T_FILE) {
@@ -65,9 +91,6 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
     else {
       return 0;
     }
-  }
-  else if (){
-    
   }
   return -1; // return -1 on error
 }
@@ -134,7 +157,8 @@ iso9660fsinit(char * const path, char * device)
     ilock(mount_point);
     mount_point->i_func = &iso9660fs_functions;
     mount_point->mounted_dev = 2;
-    mount_point->addrs[0]=pvd.root_directory_record.extent*2048;    
+    mount_point->addrs[0]=pvd.root_directory_record.extent*2048;
+    mount_point->size = pvd.root_directory_record.size;
     iunlock(mount_point);
   }
   end_op();
