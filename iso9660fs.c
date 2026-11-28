@@ -79,6 +79,15 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
           pos = ((pos / ISO_BLOCKSIZE) + 1) * ISO_BLOCKSIZE;
           continue;
         }
+
+        struct iso9660_dir_s *entry = (struct iso9660_dir_s *)(dirbuff + pos);
+        if (index == reqIndex) {
+          memmove(de->name,entry->filename.str+1,entry->filename.len-2);
+          de->inum = addr + pos;
+          return sizeof(struct dirent);
+        }
+        pos += entry->length;
+        index++;
       }
     }
   }
