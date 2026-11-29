@@ -60,36 +60,41 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
   }
   
   read_block_range(dirbuff, addr/BSIZE, blocks);
-  struct iso9660_dir_s *entry = (struct iso9660_dir_s*)dirbuff;
 
   if (ip->mounted_dev != 0) {
 
   }
   struct dirent *de = (struct dirent*)dst;
   if ( ip->type == T_DIR ) {
-    if(offset==0) {
-      
-      memmove(de->name,entry->filename.str+1,entry->filename.len-2);
-      de->inum = 1;
-      return sizeof(struct dirent);
-    }
-    else {
-      while (pos < ip->size){
-        if(dirbuff[pos] == 0){
-          pos = ((pos / ISO_BLOCKSIZE) + 1) * ISO_BLOCKSIZE;
-          continue;
-        }
-
-        struct iso9660_dir_s *entry = (struct iso9660_dir_s *)(dirbuff + pos);
-        if (index == reqIndex) {
-          memmove(de->name,entry->filename.str+1,entry->filename.len-2);
-          de->inum = addr + pos;
-          return sizeof(struct dirent);
-        }
-        pos += entry->length;
-        index++;
+    while (pos < ip->size)
+    {
+      if (dirbuff[pos] == 0)
+      {
+        pos = ((pos / ISO_BLOCKSIZE) + 1) * ISO_BLOCKSIZE;
+        continue;
       }
+      memset(de->name, 0, DIRSIZ); // clear the name buffer before copying
+      struct iso9660_dir_s *entry = (struct iso9660_dir_s *)(dirbuff + pos);
+      if (index == reqIndex)
+      {
+        if (entry->filename.len == 1){
+          if(entry->filename.str[1] ==0){
+            memmove(de->name, ".", 1); // current directory entry
+          } else if(entry->filename.str[1] == 1){
+            memmove(de->name, "..", 2); // parent directory entry
+          }
+        } else if (entry->filename.str[entry->filename.len - 1] == ';'){
+          memmove(de->name, entry->filename.str + 1, entry->filename.len - 2);
+        } else {
+          memmove(de->name, entry->filename.str + 1, entry->filename.len);
+        }
+        de->inum = addr + pos;
+        return sizeof(struct dirent);
+      }
+      pos += entry->length;
+      index++;
     }
+    return 0;
   }
   else if ( ip->type == T_FILE) {
     int len = size<16?size:16;
