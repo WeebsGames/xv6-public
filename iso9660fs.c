@@ -26,9 +26,23 @@ read_block_range(char* dst, uint start_block, uint count) {
   void
 iso9660fs_ipopulate(struct inode* ip)
 {
+  char dirbuff[4096];
+  
+  uint block = ip->inum / BSIZE;
+  uint offset = ip->inum % BSIZE;
+
+  read_block_range(dirbuff, block, 1);
+  
+  struct iso9660_dir_s *entry = (struct iso9660_dir_s *)(dirbuff + offset);
+  if(entry->file_flags & ISO_DIRECTORY){
+    ip->type = T_DIR;
+  } else {
     ip->type = T_FILE;
-    ip->size = 100;
-    ip->flags |= I_VALID;
+  }
+  ip->addrs[0] = entry->extent * ISO_BLOCKSIZE;
+  ip->size = entry->size;
+  ip->flags |= I_VALID;
+  ip->nlink = 1;
 }
 
   void
@@ -97,14 +111,32 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
     return 0;
   }
   else if ( ip->type == T_FILE) {
-    int len = size<16?size:16;
-    if (offset < ip->size) {
-      memmove(dst,"Very Fake Text.",len);
-      return len;
-    }
-    else {
+    if(offset >= ip->size)
       return 0;
+    
+    uint remaining = ip->size - offset;
+    uint to_read = size < remaining ? size : remaining;
+    pos = ip->addrs[0] + offset;
+    uint copied = 0;
+
+    while (copied < to_read) {
+      uint block = pos / BSIZE;
+      uint block_offset = pos % BSIZE;
+      uint chunk = BSIZE - block_offset; // maximum we can read from this block
+
+      if(chunk > to_read - copied){
+        chunk = to_read - copied;
+      }
+
+      struct buf *bp = bread(2, block);
+      memmove(dst + copied, bp->data + block_offset, chunk);
+      brelse(bp);
+
+      copied += chunk;
+      pos += chunk;
     }
+
+    return copied;
   }
   return -1; // return -1 on error
 }
