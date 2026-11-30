@@ -26,12 +26,12 @@ read_block_range(char* dst, uint start_block, uint count) {
   void
 iso9660fs_ipopulate(struct inode* ip)
 {
-  char dirbuff[4096];
+  char dirbuff[2 * BSIZE];
   
   uint block = ip->inum / BSIZE;
   uint offset = ip->inum % BSIZE;
 
-  read_block_range(dirbuff, block, 1);
+  read_block_range(dirbuff, block, 2);
   
   struct iso9660_dir_s *entry = (struct iso9660_dir_s *)(dirbuff + offset);
   if(entry->file_flags & ISO_DIRECTORY){
