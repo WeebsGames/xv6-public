@@ -62,24 +62,26 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
 
   static char dirbuff[4096];
 
-  uint addr = ip->addrs[0];
-  uint blocks = (ip->size + BSIZE - 1) / BSIZE;
-  uint reqIndex = offset / sizeof(struct dirent);
-  uint pos = 0;
-  uint index = 0;
-
-  if (blocks > sizeof(dirbuff)/BSIZE) {
-    cprintf("Directory too large to fit in buffer\n");
-    return -1;
-  }
   
-  read_block_range(dirbuff, addr/BSIZE, blocks);
-
   if (ip->mounted_dev != 0) {
 
   }
   struct dirent *de = (struct dirent*)dst;
   if ( ip->type == T_DIR ) {
+    uint addr = ip->addrs[0];
+    uint blocks = (ip->size + BSIZE - 1) / BSIZE;
+    uint reqIndex = offset / sizeof(struct dirent);
+    uint pos = 0;
+    uint index = 0;
+
+    if (blocks > sizeof(dirbuff) / BSIZE)
+    {
+      cprintf("Directory too large to fit in buffer\n");
+      return -1;
+    }
+
+    read_block_range(dirbuff, addr / BSIZE, blocks);
+
     while (pos < ip->size)
     {
       if (dirbuff[pos] == 0)
@@ -116,7 +118,7 @@ iso9660fs_readi(struct inode* ip, char* dst, uint offset, uint size)
     
     uint remaining = ip->size - offset;
     uint to_read = size < remaining ? size : remaining;
-    pos = ip->addrs[0] + offset;
+    uint pos = ip->addrs[0] + offset;
     uint copied = 0;
 
     while (copied < to_read) {
